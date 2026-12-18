@@ -49,14 +49,13 @@ jobs:
       - name: Publish tested images to Docker Hub
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         env:
-          HUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          HUB_USER: ${{ secrets.DOCKERHUB_USERNAME || 'ashutoshshukla9335' }}
           HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ -z "$HUB_USER" || -z "$HUB_TOKEN" ]]; then
-            echo "::warning::Build tested only. Add DOCKERHUB_USERNAME and DOCKERHUB_TOKEN and rerun to publish."
-            echo 'Docker Hub publication skipped. Credentials missing.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          if [[ -z "$HUB_TOKEN" ]]; then
+            echo "::error::DOCKERHUB_TOKEN is missing or empty. Add it as a repository Actions secret."
+            exit 1
           fi
           printf '%s' "$HUB_TOKEN" | docker login -u "$HUB_USER" --password-stdin
           trap 'docker logout' EXIT

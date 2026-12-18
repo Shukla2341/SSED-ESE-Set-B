@@ -226,11 +226,9 @@ Start Docker Desktop with Ubuntu WSL2 integration. In PowerShell at the reposito
 
 ```powershell
 wsl.exe -d Ubuntu -- bash scripts/deploy.sh
-# Alternative only where PowerShell scripts are allowed
-.\Start-Deployment.ps1
 ```
 
-The launcher uses Ubuntu and the dedicated Docker profile `food-setb`. It waits for MySQL, Spring, Angular, Prometheus and Grafana, then runs the checks in [COMMANDS.md](COMMANDS.md). Read `reports/ports` for actual loopback URLs if a preferred port is occupied.
+The launcher uses Ubuntu and the dedicated Docker profile `food-setb`. It waits for MySQL, Spring, Angular, Prometheus and Grafana, then runs the checks in `scripts/verify.sh`. Read `reports/ports` for actual loopback URLs if a preferred port is occupied.
 
 | Interface | Default laptop URL |
 |---|---|
@@ -252,4 +250,22 @@ The deployment mounts prometheus/prometheus.yml and the files in grafana/ as Con
 
 Grafana evaluates P95 every 30 seconds with a minimum five-minute rate of 0.1 requests/s. Above one second continuously for two minutes triggers the rule. Low traffic and absent data are treated as normal. Query errors use Error. The fourth panel uses up, which measures scrape success and cannot report individual Pod readiness. Run `scripts/demo.sh` to temporarily evaluate a separate simulated two-second series and record the states. The real rule stays active.
 
-See [architecture](ARCHITECTURE.md), [recovery](TROUBLESHOOTING.md), [progress](PROGRESS.md), [viva](VIVA.md) and [submission](SUBMISSION.md).
+### Verify the deployment
+
+Run these commands from the repository root in Ubuntu.
+
+```bash
+kubectl --context food-setb -n food-ordering get pods,deploy,svc,pvc
+scripts/verify.sh
+cat reports/summary.txt
+```
+
+Open Campus Eats and click **Place demo order**. Look for a confirmation containing `FOOD-`. The controller returns a demo ID without storing orders. The verifier checks MySQL independently and submits one intentionally invalid order to generate a 5xx sample.
+
+Sign in to Grafana as `admin`. Copy the generated password from Ubuntu with the command below and clear the clipboard after login.
+
+```bash
+kubectl --context food-setb -n food-ordering get secret food-auth -o jsonpath='{.data.GF_SECURITY_ADMIN_PASSWORD}' | base64 -d | clip.exe
+```
+
+See [screenshots](screenshots/) and [verification results](evidence/). To pause the lab, run `scripts/stop-port-forward.sh` followed by `minikube stop -p food-setb`. Restart with the PowerShell command above.

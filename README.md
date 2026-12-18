@@ -217,3 +217,39 @@ Create one Grafana alert rule:
 5. HPA is not required in this Set B paper.
 6. Use the cluster's default StorageClass for PVC provisioning where available. If dynamic provisioning is unavailable, assess the PVC manifest and documented storage limitation fairly.
 7. Award marks for working, verifiable configurations rather than the mere presence of YAML files.
+
+---
+
+## Local implementation on Windows 11
+
+Start Docker Desktop with Ubuntu WSL2 integration. In PowerShell at the repository root run
+
+```powershell
+wsl.exe -d Ubuntu -- bash scripts/deploy.sh
+# Alternative only where PowerShell scripts are allowed
+.\Start-Deployment.ps1
+```
+
+The launcher uses Ubuntu and the dedicated Docker profile `food-setb`. It waits for MySQL, Spring, Angular, Prometheus and Grafana, then runs the checks in [COMMANDS.md](COMMANDS.md). Read `reports/ports` for actual loopback URLs if a preferred port is occupied.
+
+| Interface | Default laptop URL |
+|---|---|
+| Campus Eats | http://127.0.0.1:8088 |
+| Spring | http://127.0.0.1:8089/health |
+| Targets | http://127.0.0.1:9090/targets |
+| Dashboard | http://127.0.0.1:3002/d/food/food-ordering-application-performance |
+| Rules | http://127.0.0.1:3002/alerting/list |
+
+Both [frontend](https://hub.docker.com/r/ashutoshshukla9335/food-frontend/tags) and [backend](https://hub.docker.com/r/ashutoshshukla9335/food-backend/tags) use tag `eb72645670fba23ab23b7db3c2bb92465bcde1cf` from [Campus Eats CI](https://github.com/Shukla2341/SSED-ESE-Set-B/actions/runs/50256156120). CI builds on master pushes, tests through Nginx with MySQL, then publishes SHA tags. No local builds are needed.
+
+### Reproducing monitoring
+
+The deployment mounts prometheus/prometheus.yml and the files in grafana/ as ConfigMaps. Open the Prometheus query page and paste the three Q2 expressions above or copy them from prometheus/queries.json. Wait for two scrapes after traffic starts.
+
+1. The five-minute counter rate sums requests per second across routes, including probes.
+2. The histogram rate retains cumulative bucket boundaries (le). Interpolation estimates the time in seconds within which 95% of requests completed.
+3. The status matcher selects 500–599 responses per second. With no matching series the raw result can be empty. The dashboard uses a zero fallback. Check scrape availability alongside it.
+
+Grafana evaluates P95 every 30 seconds with a minimum five-minute rate of 0.1 requests/s. Above one second continuously for two minutes triggers the rule. Low traffic and absent data are treated as normal. Query errors use Error. The fourth panel uses up, which measures scrape success and cannot report individual Pod readiness. Run `scripts/demo.sh` to temporarily evaluate a separate simulated two-second series and record the states. The real rule stays active.
+
+See [architecture](ARCHITECTURE.md), [recovery](TROUBLESHOOTING.md), [progress](PROGRESS.md), [viva](VIVA.md) and [submission](SUBMISSION.md).
